@@ -1,0 +1,3 @@
+*.db
+outputs/
+__pycache__/
