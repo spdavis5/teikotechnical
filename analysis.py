@@ -111,6 +111,57 @@ def make_boxplot(responder_data):
     return axis.figure
 
 
+# Part 4
+def get_baseline_samples():
+    # Melanoma PBMC samples at time 0 from patients treated with miraclib
+    sql = """
+        SELECT samples.sample_id,
+               subjects.subject_id,
+               subjects.project,
+               subjects.response,
+               subjects.sex
+        FROM samples
+        JOIN subjects ON samples.subject_id = subjects.subject_id
+        WHERE subjects.condition = 'melanoma'
+          AND subjects.treatment = 'miraclib'
+          AND samples.sample_type = 'PBMC'
+          AND samples.time_from_treatment_start = 0
+        ORDER BY samples.sample_id
+    """
+    baseline_samples = run_query(sql)
+    return baseline_samples
+
+
+def count_samples_per_project(baseline_samples):
+    return baseline_samples["project"].value_counts()
+
+def count_subjects_per_response(baseline_samples):
+    # Each subject has one baseline sample, so this counts subjects too
+    return baseline_samples["response"].value_counts()
+
+def count_subjects_per_sex(baseline_samples):
+    return baseline_samples["sex"].value_counts()
+
+
+def get_average_b_cells():
+    # Average B cell count for melanoma males who responded, at time 0.
+    # All sample types and treatments are included.
+    sql = """
+        SELECT AVG(cell_counts.count) AS average
+        FROM cell_counts
+        JOIN samples ON cell_counts.sample_id = samples.sample_id
+        JOIN subjects ON samples.subject_id = subjects.subject_id
+        WHERE cell_counts.population = 'b_cell'
+          AND subjects.condition = 'melanoma'
+          AND subjects.sex = 'M'
+          AND subjects.response = 'yes'
+          AND samples.time_from_treatment_start = 0
+    """
+    result = run_query(sql)
+    average = result["average"][0]
+    return round(average, 2)
+
+
 if __name__ == "__main__":
     frequency_table = get_frequency_table()
     print(frequency_table.head(10))
@@ -118,3 +169,9 @@ if __name__ == "__main__":
     responder_data = get_responder_data()
     print(compare_responders(responder_data).round(4).to_string(index=False))
     make_boxplot(responder_data).savefig("boxplot.png")
+
+    baseline_samples = get_baseline_samples()
+    print(count_samples_per_project(baseline_samples))
+    print(count_subjects_per_response(baseline_samples))
+    print(count_subjects_per_sex(baseline_samples))
+    print("Average B cells:", get_average_b_cells())
